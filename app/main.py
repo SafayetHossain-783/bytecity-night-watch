@@ -8,17 +8,22 @@ from fastapi.responses import JSONResponse
 
 from app.core.config import settings
 from app.schemas.events import ValidationError
+from app.services.sequencer import SessionManager
 from app.services.validator import parse_json_object, validate_event_payload
+
+session_manager = SessionManager()
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Configure application logging on startup."""
+    """Configure logging on startup and clean up active sessions on shutdown."""
     logging.basicConfig(
         level=getattr(logging, settings.log_level.upper(), logging.INFO),
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
+    app.state.session_manager = session_manager
     yield
+    session_manager.reset()
 
 
 app = FastAPI(
@@ -26,6 +31,7 @@ app = FastAPI(
     version="0.1.0",
     lifespan=lifespan,
 )
+app.state.session_manager = session_manager
 
 
 @app.get("/health")
@@ -36,12 +42,13 @@ async def health() -> dict[str, str]:
 
 @app.post("/decide")
 async def decide(request: Request) -> JSONResponse:
-    """Validate incoming event payloads; sequencer wiring comes in Step 3."""
+    """Parse, validate, sequence, and process an incoming Night Watch event."""
     raw_body = await request.body()
     try:
         payload = parse_json_object(raw_body)
         validate_event_payload(payload)
+        status_code, body = await request.app.state.session_manager.handle_event(payload)
     except ValidationError as exc:
         return JSONResponse(status_code=exc.status_code, content={"error": exc.error_code})
 
-    return JSONResponse(status_code=501, content={"error": "NOT_IMPLEMENTED"})
+    return JSONResponse(status_code=status_code, content=body)
