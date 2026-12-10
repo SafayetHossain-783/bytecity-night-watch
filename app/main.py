@@ -8,10 +8,12 @@ from fastapi.responses import JSONResponse
 
 from app.core.config import settings
 from app.schemas.events import ValidationError
+from app.services.engine import NightWatchEngine
 from app.services.sequencer import SessionManager
 from app.services.validator import parse_json_object, validate_event_payload
 
-session_manager = SessionManager()
+engine = NightWatchEngine()
+session_manager = SessionManager(processor=engine.process_event)
 
 
 @asynccontextmanager

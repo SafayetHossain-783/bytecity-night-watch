@@ -8,12 +8,13 @@ import httpx
 import pytest
 
 from app.main import app
+from app.services.engine import NightWatchEngine
 from app.services.sequencer import SessionManager, default_event_processor
 
 
 @pytest.fixture(autouse=True)
 def reset_sessions() -> None:
-    app.state.session_manager = SessionManager()
+    app.state.session_manager = SessionManager(processor=NightWatchEngine().process_event)
     yield
     app.state.session_manager.reset()
 
@@ -126,7 +127,7 @@ async def test_inorder_and_400_does_not_consume_seq() -> None:
         r_ok = await client.post("/decide", json=make_bill_pay("S-1", seq=2, account_id="A-1"))
         assert r_ok.status_code == 200
         assert r_ok.json()["decision"] == "APPROVE"
-        assert r_ok.json()["balance_after"] == 50000
+        assert r_ok.json()["balance_after"] == 49000
 
         r_end = await client.post("/decide", json=make_end("S-1", seq=3))
         assert r_end.status_code == 200
