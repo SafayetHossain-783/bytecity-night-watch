@@ -8,24 +8,28 @@ from fastapi.responses import JSONResponse
 
 from app.core.config import settings
 from app.schemas.events import ValidationError
+from app.services.compiler import HybridRuleCompiler
 from app.services.engine import NightWatchEngine
 from app.services.sequencer import SessionManager
 from app.services.validator import parse_json_object, validate_event_payload
 
-engine = NightWatchEngine()
+rule_compiler = HybridRuleCompiler(settings=settings)
+engine = NightWatchEngine(compiler=rule_compiler.compile_ruleset)
 session_manager = SessionManager(processor=engine.process_event)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Configure logging on startup and clean up active sessions on shutdown."""
+    """Configure logging on startup and clean up sessions/HTTP client on shutdown."""
     logging.basicConfig(
         level=getattr(logging, settings.log_level.upper(), logging.INFO),
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
+    app.state.rule_compiler = rule_compiler
     app.state.session_manager = session_manager
     yield
     session_manager.reset()
+    await rule_compiler.aclose()
 
 
 app = FastAPI(
@@ -33,6 +37,7 @@ app = FastAPI(
     version="0.1.0",
     lifespan=lifespan,
 )
+app.state.rule_compiler = rule_compiler
 app.state.session_manager = session_manager
 
 
