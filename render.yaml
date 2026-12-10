@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: bytecity-night-watch
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: LLM_CHAIN
+        value: groq:openai/gpt-oss-120b,groq:qwen/qwen3.8-27b,groq:openai/gpt-oss-20b,gemini:gemini-3.5-flash-lite,gemini:gemini-3.6-flash,gemini:gemini-3.8-flash,gemini:gemini-4-hydrogen
+      - key: LLM_TOTAL_TIMEOUT_S
+        value: "6.5"
+      - key: LLM_ATTEMPT_TIMEOUT_S
+        value: "3.0"
+      - key: LLM_COOLDOWN_S
+        value: "60.0"
+      - key: LOG_LEVEL
+        value: INFO
