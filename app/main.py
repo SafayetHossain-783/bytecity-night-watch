@@ -3,10 +3,12 @@
 from contextlib import asynccontextmanager
 import logging
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from app.core.config import settings
+from app.schemas.events import ValidationError
+from app.services.validator import parse_json_object, validate_event_payload
 
 
 @asynccontextmanager
@@ -33,6 +35,13 @@ async def health() -> dict[str, str]:
 
 
 @app.post("/decide")
-async def decide() -> JSONResponse:
-    """Placeholder endpoint until Step 2 request validation is implemented."""
+async def decide(request: Request) -> JSONResponse:
+    """Validate incoming event payloads; sequencer wiring comes in Step 3."""
+    raw_body = await request.body()
+    try:
+        payload = parse_json_object(raw_body)
+        validate_event_payload(payload)
+    except ValidationError as exc:
+        return JSONResponse(status_code=exc.status_code, content={"error": exc.error_code})
+
     return JSONResponse(status_code=501, content={"error": "NOT_IMPLEMENTED"})
